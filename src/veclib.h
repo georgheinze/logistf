@@ -9,10 +9,15 @@
 #include "memory.h"					// malloc; free 
 //#include <R_ext/RS.h>       // Needed for F77_CALL macro 
 #include <R_ext/Lapack.h>	// inverse; choleski; determinant
+#include <R_ext/BLAS.h>		// dgemm, dgemv, dsyrk
 #include "Rmath.h"					// random numbers; distributions
 
 #ifndef FCONE
 # define FCONE
+#endif
+
+#ifndef FCLEN
+# define FCLEN
 #endif
 
 // fast copy of array X to array res, type double
@@ -74,30 +79,29 @@ void XYdiag(double *X, double *Y, double *res, long k, long m)
 // cross-product of k x m matrix and k x n matrix (X'Y)  ; result is m x n
 void XtY(double *X, double *Y, double *res, long k, long m, long n)
 {
-	long i, j, ind;
-	double tmp;
-	
-	for(i=0; i < m; i++)
-		for(j=0; j < n; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < k; ind++)
-				tmp += X[ind + i*k] * Y[ind + j*k];
-			res[i + j*m] = tmp;
-		}
+	int k_int = (int) k;
+	int m_int = (int) m;
+	int n_int = (int) n;
+	double alpha = 1.0, beta = 0.0;
+	int inc = 1;
+
+	if (n == 1) {
+		// matrix-vector
+		F77_CALL(dgemv)("T", &k_int, &m_int, &alpha, X, &k_int, Y, &inc, &beta,  res, &inc FCONE);
+	} else {
+		// matrix-matrix
+		F77_CALL(dgemm)("T", "N", &m_int, &n_int, &k_int, &alpha, X, &k_int, Y, &k_int, &beta, res, &m_int FCONE FCONE);
+	}
 }
 // cross-product of m x k matrix and k x n matrix (XY)  ; result is m x n
 void XY(double *X, double *Y, double *res,long k, long m, long n)
 {
-	long i, j, ind;
-	double tmp;
+	int k_int = (int) k;
+	int m_int = (int) m;
+	int n_int = (int) n;
+	double alpha = 1.0, beta = 0.0;
 	
-	for(i=0; i < m; i++)
-		for(j=0; j < n; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < m; ind++)
-				tmp += X[i + ind*m] * Y[ind + j*k];
-			res[i + j*m] = tmp;
-		}
+	F77_CALL(dgemm)("N", "N", &m_int, &n_int, &k_int, &alpha, X, &m_int, Y, &k_int, &beta, res, &m_int FCONE FCONE);
 }
 
 // X'X (X is k x k)
@@ -119,16 +123,20 @@ void XtXsym(double *X, double *res, long *k_l)
 // X'X (X is k x m)  ;  result is m x m
 void XtXasy(double *X, double *res, long k, long m)
 {
-	long i, j, ind;
-	double tmp;
-	
-	for(i=0; i < m; i++)
-		for(j=i; j < m; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < k; ind++)
-				tmp += X[ind + i*k] * X[ind + j*k];
-			res[i + j*m] = res[j + i*m] = tmp;
+	int k_int = (int) k;
+	int m_int = (int) m;
+	double alpha = 1.0;
+	double beta = 0.0;
+	char uplo = 'U', trans = 'T';
+
+	F77_CALL(dsyrk)(&uplo, &trans, &m_int, &k_int, &alpha, X, &k_int, &beta, res, &m_int FCONE FCONE);
+
+	// symmetrize
+	for (int i = 0; i < m_int; i++) {
+		for (int j = i + 1; j < m_int; j++) {
+			res[j + i * m_int] = res[i + j * m_int];
 		}
+	}
 }
 
 // t(X) (X is k x m)
@@ -141,14 +149,11 @@ void trans(double *X, double *res, long k, long m)
 		}
 }
 
-
-void lapack_det(double *A_doub, long *size, double *logdet)
+void lapack_det_inv(double *A_doub, long *size, double *logdet)
 {
-    int i, j;
+    int i, j, info;
     int n = (int) *size;
-    int lda = (int) *size;
-    int N = n * lda;
-    int info;
+    int N = n * n;
     char uplo = 'U';  // Use upper triangle
     
     double *A = (double *) R_alloc(N, sizeof(double));
@@ -156,12 +161,11 @@ void lapack_det(double *A_doub, long *size, double *logdet)
     
     // Copy matrix to Fortran column-major format
     for (i = 0; i < n; i++)
-        for (j = 0; j < lda; j++)
+        for (j = 0; j < n; j++)
             A[j + n * i] = A_doub[j + i * n];
     
-    
     // Cholesky factorization
-    F77_CALL(dpotrf)(&uplo, &n, A, &lda, &info FCONE);
+    F77_CALL(dpotrf)(&uplo, &n, A, &n, &info FCONE);
     if (info != 0)
         error("LAPACK dpotrf failed: matrix is not positive definite (info = %d)", info);
     
@@ -175,6 +179,23 @@ void lapack_det(double *A_doub, long *size, double *logdet)
     }
     
     *logdet = 2.0 * sum_log_diag;
+
+	// check logdet before computing inverse
+	if (*logdet < -200) return;
+
+	// Step 2: Compute inverse using Cholesky factor
+    F77_CALL(dpotri)(&uplo, &n, A, &n, &info FCONE);
+    if (info != 0)
+        error("LAPACK dpotri failed: inversion failed (info = %d)", info);
+    
+    // Copy upper triangle to full matrix (symmetric)
+    for (i = 0; i < n; i++) {
+        A_doub[(n + 1) * i] = A[(n + 1) * i];  // Diagonal
+        for (j = 0; j < i; j++) {
+            double val = A[j + i * n];           // Upper triangle value
+            A_doub[i + j * n] = A_doub[j + i * n] = val;  // Symmetric
+        }
+    }
 }
 
 void lapack_inv(double *A_doub, long *size)

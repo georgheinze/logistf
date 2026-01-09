@@ -84,14 +84,13 @@ void logistffit_revised(double *x, int *y, int *n_l, int *k_l,
   trans(xw2, xw2t, k, n);
   //-- Calculation of XWX
   XtXasy(xw2t, fisher_cov, n, k);
-  //-- Invert:
-  lapack_det(fisher_cov, &k, &logdet);
+  //-- logdet and invert:
+  lapack_det_inv(fisher_cov, &k, &logdet);
   if (logdet < (-200)) {	
     error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
   }
-  else {
-    lapack_inv(fisher_cov, &k); 
-  }
+
+
   //-- Calculation of X W^(1/2) (X^TWX)^(-1)
   XtY(xw2, fisher_cov, tmp, k, n, k);
   //-- Calculation of diag(X W^(1/2) (X^TWX)^(-1) X^TW^(1/2))
@@ -214,9 +213,8 @@ void logistffit_revised(double *x, int *y, int *n_l, int *k_l,
         trans(xw2, xw2t, k, n);
         //-- Calculation of XWX
         XtXasy(xw2t, fisher_cov, n, k);
-        //-- Invert:
-        lapack_det(fisher_cov, &k, &logdet);
-        lapack_inv(fisher_cov, &k); 
+        //-- logdet and invert:
+        lapack_det_inv(fisher_cov, &k, &logdet);
         //-- Calculation of X^T W^(1/2) (X^TWX)^(-1)
         XtY(xw2, fisher_cov, tmp, k, n, k);
         XYdiag(tmp, xw2, Hdiag, n, k);
@@ -285,14 +283,12 @@ void logistffit_revised(double *x, int *y, int *n_l, int *k_l,
         trans(xw2, xw2t, k, n);
         //-- Calculation of XWX
         XtXasy(xw2t, fisher_cov, n, k);
-        //-- Invert:
-        lapack_det(fisher_cov, &k, &logdet);
+        //-- logdet and invert:
+        lapack_det_inv(fisher_cov, &k, &logdet);
         if (logdet < (-200)) {	
           error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
         }
-        else {
-          lapack_inv(fisher_cov, &k); 
-        }
+
         //-- Calculation of X^T W^(1/2) (X^TWX)^(-1)
         XtY(xw2, fisher_cov, tmp, k, n, k);
         XYdiag(tmp, xw2, Hdiag, n, k);
@@ -452,13 +448,10 @@ void logistffit_IRLS(double *x, int *y, int *n_l, int *k_l,
 	//Calculation of Hat diag:
 	trans(xw2, xw2t, k, n); //W^(1/2)^TX^T
 	XtXasy(xw2t, fisher_cov, n, k); //X^TWX
-	lapack_det(fisher_cov, &k, &logdet);
-    if (logdet < (-200)) {	
-        error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
-    }
-    else {
-        lapack_inv(fisher_cov, &k); 
-    }
+  lapack_det_inv(fisher_cov, &k, &logdet);
+  if (logdet < (-200)) {	
+    error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+  }
 	XtY(xw2, fisher_cov, tmpNxK, k, n, k);
 	XYdiag(tmpNxK, xw2, Hdiag, n, k);
 	
@@ -517,13 +510,11 @@ void logistffit_IRLS(double *x, int *y, int *n_l, int *k_l,
       //---- W^(1/2)^T X^T
       trans(xw2_reduced_augmented, xw2t_reduced_augmented, ncolfit, n); 
       XtXasy(xw2t_reduced_augmented, fisher_cov_reduced_augmented, n, ncolfit);
-      lapack_det(fisher_cov_reduced_augmented, &ncolfit, &logdet);
+      lapack_det_inv(fisher_cov_reduced_augmented, &ncolfit, &logdet);
       if (logdet < (-200)) {	
         error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
       }
-      lapack_inv(fisher_cov_reduced_augmented, &ncolfit);
-  
-      	
+
       //(-X^TWX)^(-1)X^TW
     	XY(fisher_cov_reduced_augmented, xw2_reduced, tmp1_reduced, ncolfit, ncolfit, n);
       	  
@@ -554,12 +545,10 @@ void logistffit_IRLS(double *x, int *y, int *n_l, int *k_l,
     	//Calculation of Hat diag:
     	trans(xw2, xw2t, k, n); //W^(1/2)^TX^T
     	XtXasy(xw2t, fisher_cov, n, k); //X^TWX
-    	lapack_det(fisher_cov, &k, &logdet);
-        if (logdet < (-200)) {	
-            error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
-        }
-        lapack_inv(fisher_cov, &k);
-    	
+      lapack_det_inv(fisher_cov, &k, &logdet);
+      if (logdet < (-200)) {	
+        error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+      }
     	XtY(xw2, fisher_cov, tmpNxK, k, n, k);
     	XYdiag(tmpNxK, xw2, Hdiag, n, k);
     	
@@ -707,12 +696,10 @@ void logistplfit(double *x, int *y, int *n_l, int *k_l,
 	//Calculation of Hat diag:
 	trans(xw2, xw2t, k, n); //W^(1/2)^TX^T
 	XtXasy(xw2t, fisher, n, k); //X^TWX
-	lapack_det(fisher, &k, &logdet);
-    if (logdet < (-200)) {	
-        error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
-    } else {
-        lapack_inv(fisher, &k); 
-    }
+  lapack_det_inv(fisher, &k, &logdet);
+  if (logdet < (-200)) {	
+    error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+  }
 	XtY(xw2, fisher, tmpNxK, k, n, k);
 	XYdiag(tmpNxK, xw2, Hdiag, n, k);
 	
@@ -752,12 +739,10 @@ void logistplfit(double *x, int *y, int *n_l, int *k_l,
     //---- W^(1/2)^T X^T
     trans(xw2_augmented, xw2t_augmented, k, n);
 	XtXasy(xw2t_augmented, fisher_augmented, n, k);
-    lapack_det(fisher_augmented, &k, &logdet);
+    lapack_det_inv(fisher_augmented, &k, &logdet);
     if (logdet < (-200)) {	
-        error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+      error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
     }
-    lapack_inv(fisher_augmented, &k);
-
 	*iter = 0;
 	for(;;) {
 		//Calculation of U*:
@@ -820,13 +805,10 @@ void logistplfit(double *x, int *y, int *n_l, int *k_l,
         	//Calculation of Hat diag:
         	trans(xw2, xw2t, k, n); //W^(1/2)^TX^T
         	XtXasy(xw2t, fisher, n, k); //X^TWX
-        	lapack_det(fisher, &k, &logdet);
-            if (logdet < (-200)) {
-                error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
-            }
-            else {
-                lapack_inv(fisher, &k); 
-            }
+          lapack_det_inv(fisher, &k, &logdet);
+          if (logdet < (-200)) {	
+            error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+          }
         	XtY(xw2, fisher, tmpNxK, k, n, k);
         	XYdiag(tmpNxK, xw2, Hdiag, n, k);
         	
@@ -870,12 +852,10 @@ void logistplfit(double *x, int *y, int *n_l, int *k_l,
             //---- W^(1/2)^T X^T
             trans(xw2_augmented, xw2t_augmented, k, n);
         	XtXasy(xw2t_augmented, fisher_augmented, n, k);
-            lapack_det(fisher_augmented, &k, &logdet);
+            lapack_det_inv(fisher_augmented, &k, &logdet);
             if (logdet < (-200)) {	
-                error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
+              error("In iteration %d: Determinant of Fisher information matrix was numerically 0", *iter);
             }
-            lapack_inv(fisher_augmented, &k);
-        	
         	halfs++;
 			
 			if((halfs >= *maxhs) || ((fabs(*loglik - *LL0) < fabs(loglik_old - *LL0)) && (*loglik > *LL0)))
