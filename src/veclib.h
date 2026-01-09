@@ -79,16 +79,19 @@ void XYdiag(double *X, double *Y, double *res, long k, long m)
 // cross-product of k x m matrix and k x n matrix (X'Y)  ; result is m x n
 void XtY(double *X, double *Y, double *res, long k, long m, long n)
 {
-	long i, j, ind;
-	double tmp;
-	
-	for(i=0; i < m; i++)
-		for(j=0; j < n; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < k; ind++)
-				tmp += X[ind + i*k] * Y[ind + j*k];
-			res[i + j*m] = tmp;
-		}
+	int k_int = (int) k;
+	int m_int = (int) m;
+	int n_int = (int) n;
+	double alpha = 1.0, beta = 0.0;
+	int inc = 1;
+
+	if (n == 1) {
+		// matrix-vector
+		F77_CALL(dgemv)("T", &k_int, &m_int, &alpha, X, &k_int, Y, &inc, &beta,  res, &inc FCONE);
+	} else {
+		// matrix-matrix
+		F77_CALL(dgemm)("T", "N", &m_int, &n_int, &k_int, &alpha, X, &k_int, Y, &k_int, &beta, res, &m_int FCONE FCONE);
+	}
 }
 // cross-product of m x k matrix and k x n matrix (XY)  ; result is m x n
 void XY(double *X, double *Y, double *res,long k, long m, long n)
@@ -149,42 +152,6 @@ void trans(double *X, double *res, long k, long m)
 		  //Rprintf("trans: %f", res[i*m + j]);
 		}
 }
-
-
-// void lapack_det(double *A_doub, long *size, double *logdet)
-// {
-//     int i, j;
-//     int n = (int) *size;
-//     int lda = (int) *size;
-//     int N = n * lda;
-//     int info;
-//     char uplo = 'U';  // Use upper triangle
-    
-//     double *A = (double *) R_alloc(N, sizeof(double));
-//     if (A == NULL) error("no memory available\n");
-    
-//     // Copy matrix to Fortran column-major format
-//     for (i = 0; i < n; i++)
-//         for (j = 0; j < lda; j++)
-//             A[j + n * i] = A_doub[j + i * n];
-    
-    
-//     // Cholesky factorization
-//     F77_CALL(dpotrf)(&uplo, &n, A, &lda, &info FCONE);
-//     if (info != 0)
-//         error("LAPACK dpotrf failed: matrix is not positive definite (info = %d)", info);
-    
-//     // Compute log determinant = 2 * sum(log(diagonal elements))
-//     double sum_log_diag = 0.0;
-//     for (i = 0; i < n; i++) {
-//         double diag_val = A[i + i * n];
-//         if (diag_val <= 0.0)
-//             error("Non-positive diagonal in Cholesky factor.");
-//         sum_log_diag += log(diag_val);
-//     }
-    
-//     *logdet = 2.0 * sum_log_diag;
-// }
 
 void lapack_det_inv(double *A_doub, long *size, double *logdet)
 {
