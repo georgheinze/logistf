@@ -9,10 +9,15 @@
 #include "memory.h"					// malloc; free 
 //#include <R_ext/RS.h>       // Needed for F77_CALL macro 
 #include <R_ext/Lapack.h>	// inverse; choleski; determinant
+#include <R_ext/BLAS.h>		// dgemm, dgemv, dsyrk
 #include "Rmath.h"					// random numbers; distributions
 
 #ifndef FCONE
 # define FCONE
+#endif
+
+#ifndef FCLEN
+# define FCLEN
 #endif
 
 // fast copy of array X to array res, type double
@@ -119,16 +124,20 @@ void XtXsym(double *X, double *res, long *k_l)
 // X'X (X is k x m)  ;  result is m x m
 void XtXasy(double *X, double *res, long k, long m)
 {
-	long i, j, ind;
-	double tmp;
-	
-	for(i=0; i < m; i++)
-		for(j=i; j < m; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < k; ind++)
-				tmp += X[ind + i*k] * X[ind + j*k];
-			res[i + j*m] = res[j + i*m] = tmp;
+	int k_int = (int) k;
+	int m_int = (int) m;
+	double alpha = 1.0;
+	double beta = 0.0;
+	char uplo = 'U', trans = 'T';
+
+	F77_CALL(dsyrk)(&uplo, &trans, &m_int, &k_int, &alpha, X, &k_int, &beta, res, &m_int FCONE FCONE);
+
+	// symmetrize
+	for (int i = 0; i < m_int; i++) {
+		for (int j = i + 1; j < m_int; j++) {
+			res[j + i * m_int] = res[i + j * m_int];
 		}
+	}
 }
 
 // t(X) (X is k x m)
