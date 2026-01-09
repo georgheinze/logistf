@@ -96,16 +96,12 @@ void XtY(double *X, double *Y, double *res, long k, long m, long n)
 // cross-product of m x k matrix and k x n matrix (XY)  ; result is m x n
 void XY(double *X, double *Y, double *res,long k, long m, long n)
 {
-	long i, j, ind;
-	double tmp;
+	int k_int = (int) k;
+	int m_int = (int) m;
+	int n_int = (int) n;
+	double alpha = 1.0, beta = 0.0;
 	
-	for(i=0; i < m; i++)
-		for(j=0; j < n; j++) {
-			tmp = 0.0;
-			for(ind = 0; ind < m; ind++)
-				tmp += X[i + ind*m] * Y[ind + j*k];
-			res[i + j*m] = tmp;
-		}
+	F77_CALL(dgemm)("N", "N", &m_int, &n_int, &k_int, &alpha, X, &m_int, Y, &k_int, &beta, res, &m_int FCONE FCONE);
 }
 
 // X'X (X is k x k)
