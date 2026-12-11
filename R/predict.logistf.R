@@ -117,8 +117,10 @@ predict.logistf <- function (object, newdata, type = c("link", "response", "term
   }
   else {
     Terms <- delete.response(terms(object))
-    m <- model.frame(Terms, newdata, na.action = na.action)
-    X <-  model.matrix(Terms, m)
+    contrasts <- attr(X, "contrasts")
+    xlevels <- lapply(object$model[names(contrasts)], function(x) levels(as.factor(x)))
+    m <- model.frame(Terms, newdata, na.action = na.action, xlev = xlevels)
+    X <- model.matrix(Terms, m, contrasts.arg = contrasts)
     if (flic) {
       if(!object$flic) {
         message("predict called with flic=TRUE but logistf-object was called with flic=FALSE: refitting model for predictions")
