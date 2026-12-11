@@ -230,7 +230,7 @@ CLIP.confint <- function(obj=NULL, variable=NULL, data, firth=TRUE, weightvar=NU
       iter[1]<-iter[1]+1
     }
     
-    if (itwhile>=5 & f.upper<0) stop("pool.pl can not find a lower boundary for the lower confidence limit.\n Try to increase number of imputations or supply boundaries by bound.lo=c(x,xx).\n")
+    if (itwhile>=5 & f.lower>0) stop("pool.pl can not find a lower boundary for the lower confidence limit.\n Try to increase number of imputations or supply boundaries by bound.lo=c(x,xx).\n")
     
     itwhile<-0
     while(f.upper < 0 & (upperbound.lo - lowerbound.lo) > 0 & itwhile<5) {
@@ -303,23 +303,23 @@ CLIP.confint <- function(obj=NULL, variable=NULL, data, firth=TRUE, weightvar=NU
   estimate<-numeric(nvar)
   ci<-matrix(0,nvar,2)
   pvalue.out<-numeric(nvar)
-  bound.lo<-matrix(0,nvar,2)
-  bound.up<-matrix(0,nvar,2)
+  bound.lo.out<-matrix(0,nvar,2)
+  bound.up.out<-matrix(0,nvar,2)
   iter<-matrix(0,nvar,2)
   for(i in 1:nvar)  {
     res.tmp<-inner.CLIP(myvar=variable[i])
     estimate[i]<-res.tmp$estimate
     ci[i,]<-res.tmp$ci
     pvalue.out[i]<-res.tmp$pvalue
-    bound.lo[i,]<-res.tmp$bound.lo
-    bound.up[i,]<-res.tmp$bound.up
+    bound.lo.out[i,]<-res.tmp$bound.lo
+    bound.up.out[i,]<-res.tmp$bound.up
     iter[i,]<-res.tmp$iter
   }
   
   res<-list(
     variable=variable, estimate=estimate, ci=ci, pvalue=pvalue.out,
-    imputations=res.tmp$imputations, ci.level=ci.level, bound.lo=bound.lo, 
-    bound.up=bound.up, iter=iter, call=match.call())
+    imputations=res.tmp$imputations, ci.level=ci.level, bound.lo=bound.lo.out,
+    bound.up=bound.up.out, iter=iter, call=match.call())
   
   attr(res,"class") <- "CLIP.confint"
   return(res)

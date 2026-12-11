@@ -1,6 +1,7 @@
 # logistf 1.26.1
 
 * LINPACK routines replaced by LAPACK routines
+* `CLIP.confint()` uses the requested search bounds or the bounds from the fitted models.
 
 
 # logistf 1.26.0
