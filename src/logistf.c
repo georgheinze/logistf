@@ -5,6 +5,31 @@
 #include "Rmath.h"
 #include "veclib.h"
 
+static void fitted_covariance(double *x, long n, long k, double *weight,
+                              double *pi, double *hat, double penalty,
+                              int *columns, long nfit, double *weighted_x,
+                              double *weighted_xt, double *reduced, double *cov)
+{
+  for (long i = 0; i < n; i++) {
+    double wi = sqrt((weight[i] + penalty * hat[i]) * pi[i] * (1.0 - pi[i]));
+    for (long j = 0; j < nfit; j++) {
+      weighted_x[i * nfit + j] = x[i + columns[j] * n] * wi;
+    }
+  }
+  trans(weighted_x, weighted_xt, nfit, n);
+  XtXasy(weighted_xt, reduced, n, nfit);
+  lapack_inv(reduced, &nfit);
+
+  for (long i = 0; i < k * k; i++) {
+    cov[i] = 0.0;
+  }
+  for (long i = 0; i < nfit; i++) {
+    for (long j = 0; j < nfit; j++) {
+      cov[columns[i] + k * columns[j]] = reduced[i + nfit * j];
+    }
+  }
+}
+
 void logistffit_revised(double *x, int *y, int *n_l, int *k_l, 
                 double *weight, double *offset, 
                 double *beta,
@@ -353,7 +378,34 @@ void logistffit_revised(double *x, int *y, int *n_l, int *k_l,
     } //End of iterations
     
     if(ncolfit > 0 && (selcol[0] != -1)) {
-      copy(cov_augmented, fisher_cov, k*k);
+      if (firth) {
+        double *final_pi = pi;
+        double *final_hat = Hdiag;
+        if (*maxhs != 0 && halfs > *maxhs) {
+          // The last halving updated beta after the likelihood evaluation.
+          final_pi = w;
+          XtY(xt, beta, final_pi, k, n, 1);
+          for (i = 0; i < n; i++) {
+            final_pi[i] = 1.0 / (1.0 + exp(-final_pi[i] - offset[i]));
+            wi = sqrt(weight[i] * final_pi[i] * (1.0 - final_pi[i]));
+            for (j = 0; j < k; j++) {
+              xw2[i * k + j] = x[i + j * n] * wi;
+            }
+          }
+          trans(xw2, xw2t, k, n);
+          XtXasy(xw2t, fisher_cov, n, k);
+          lapack_inv(fisher_cov, &k);
+          XtY(xw2, fisher_cov, tmp, k, n, k);
+          final_hat = xw2t;
+          XYdiag(tmp, xw2, final_hat, n, k);
+        }
+        fitted_covariance(x, n, k, weight, final_pi, final_hat, 2 * *tau,
+                          selcol, ncolfit, xw2_reduced_augmented,
+                          xw2_reduced_augmented_t, fisher_cov_reduced_augmented,
+                          fisher_cov);
+      } else {
+        copy(cov_augmented, fisher_cov, k*k);
+      }
     }
     
     convergence[0] = loglik_change;
@@ -607,12 +659,19 @@ void logistffit_IRLS(double *x, int *y, int *n_l, int *k_l,
 	  covs_full[i] = 0.0; // init 0
 	}
 	if(*maxit > 0){
-      	for(i=0; i < ncolfit; i++){
-      	  for(j=0; j < ncolfit; j++) {
-      	    covs_full[selcol[i] + k*selcol[j]] = fisher_cov_reduced_augmented[i + ncolfit*j];
-      	  }   
-      	}
-      	copy(covs_full, fisher_cov, k*k);
+      if (firth && ncolfit > 0 && selcol[0] != -1) {
+        fitted_covariance(x, n, k, weight, pi, Hdiag, 2 * *tau,
+                          selcol, ncolfit, xw2_reduced_augmented,
+                          xw2t_reduced_augmented, fisher_cov_reduced_augmented,
+                          covs_full);
+      } else {
+        for (i = 0; i < ncolfit; i++) {
+          for (j = 0; j < ncolfit; j++) {
+            covs_full[selcol[i] + k*selcol[j]] = fisher_cov_reduced_augmented[i + ncolfit*j];
+          }
+        }
+      }
+      copy(covs_full, fisher_cov, k*k);
       	
       	convergence[0] = loglik_change;
       	convergence[2] = maxabsInds(delta, selcol, ncolfit);
